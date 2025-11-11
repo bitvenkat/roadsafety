@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autonomous Road Inspector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        <!-- Chosen Palette: "Calm Tech" (Light Beige/Gray, Neutral Text, Muted Blue Accent) -->
+        <!-- Application Structure Plan: The SPA is designed as a tabbed interface, breaking the complex research topic into five logical, thematic sections: Overview, Technology Stack, Workflow, Defect Library, and Analysis. This structure was chosen over a linear report to facilitate non-linear, user-driven exploration. A user can immediately jump to the section most relevant to them (e.g., a developer to 'Technology Stack', a civil engineer to 'Defect Library'). Interactions include: 1) Tab-based navigation to show/hide main content sections. 2) Click-to-reveal details for the 'Technology Stack' diagram. 3) Interactive filtering for the 'Defect Library'. 4) Button-driven data updates for the 'Analysis' chart. This IA prioritizes usability and rapid, focused information retrieval. -->
+        <!-- Visualization & Content Choices: 
+            - Report Info: Project Intro -> Goal: Inform -> Viz/Method: Text blocks + Key Metric Cards (HTML/Tailwind) -> Interaction: Static -> Justification: Clear, concise summary.
+            - Report Info: Core Components (Drone, GCS, Sensors, AI) -> Goal: Organize -> Viz/Method: Interactive Diagram (HTML/Tailwind Flexbox) -> Interaction: Click-to-reveal details in a separate text pane -> Justification: Visually represents the system's architecture and component relationships.
+            - Report Info: Operational Process -> Goal: Change (Show flow) -> Viz/Method: 5-Step Process Diagram (HTML/Tailwind Flexbox) -> Interaction: Clickable steps to highlight -> Justification: Clearly visualizes the end-to-end operational sequence.
+            - Report Info: Defect Types (Cracks, Potholes) -> Goal: Organize -> Viz/Method: Card Grid (HTML/Tailwind Grid) -> Interaction: Filter buttons (JS show/hide cards) -> Justification: Allows users to interactively sort and explore the "what" of the inspection.
+            - Report Info: Manual vs. Drone Comparison -> Goal: Compare -> Viz/Method: Bar Chart (Chart.js/Canvas) -> Interaction: Buttons (JS updateChart) to change displayed metric (Cost, Speed, Safety) -> Justification: Dynamic, interactive comparison is more engaging and clear than static tables.
+            - Report Info: Challenges (Legal, Battery) -> Goal: Inform -> Viz/Method: Styled List (HTML/Tailwind) -> Interaction: Static -> Justification: Grounds the project in reality.
+        -->
+        <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        
+        .nav-link {
+            @apply px-3 py-2 text-sm font-medium text-gray-500 rounded-md cursor-pointer hover:text-blue-700 hover:bg-blue-50;
+        }
+        .nav-link.active {
+            @apply font-semibold text-blue-700 bg-blue-100;
+        }
+        
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+
+        .tech-card {
+            @apply bg-white p-4 border border-gray-200 rounded-lg shadow-sm cursor-pointer transition-all hover:shadow-md hover:border-blue-400;
+        }
+        .tech-card.active {
+            @apply border-2 border-blue-600 shadow-lg;
+        }
+        
+        .workflow-step {
+            @apply flex-1 p-3 text-center bg-gray-100 border-r border-gray-300 transition-colors duration-200 cursor-pointer hover:bg-blue-50;
+        }
+        .workflow-step:last-child {
+            border-right: none;
+        }
+        .workflow-step.active {
+            @apply bg-blue-600 text-white font-semibold;
+        }
+        
+        .defect-card {
+            @apply bg-white p-4 rounded-lg shadow-md border border-gray-200;
+        }
+        
+        .filter-btn {
+            @apply px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50;
+        }
+        .filter-btn.active {
+            @apply bg-blue-600 text-white border-blue-600;
+        }
+        
+        .stat-card {
+            @apply bg-white p-6 rounded-lg shadow-lg border border-gray-100;
+        }
+        .stat-card-title {
+            @apply text-sm font-medium text-gray-500 uppercase;
+        }
+        .stat-card-value {
+            @apply mt-1 text-3xl font-semibold text-gray-900;
+        }
+        .stat-card-delta {
+            @apply text-sm font-medium;
+        }
+
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <header class="py-10 text-center">
+            <h1 class="text-4xl font-bold text-gray-900">Autonomous Road Inspection Drone</h1>
+            <p class="mt-2 text-lg text-gray-600">A Feasibility Study for Automated Infrastructure Defect Detection</p>
+        </header>
+
+        <nav class="mb-8 bg-white rounded-lg shadow-sm">
+            <div class="flex flex-wrap justify-center space-x-2 sm:space-x-4 p-4">
+                <a class="nav-link active" data-target="overview">Overview</a>
+                <a class="nav-link" data-target="tech-stack">Technology Stack</a>
+                <a class="nav-link" data-target="workflow">Inspection Workflow</a>
+                <a class="nav-link" data-target="defect-library">Defect Library</a>
+                <a class="nav-link" data-target="analysis">Analysis & Challenges</a>
+            </div>
+        </nav>
+
+        <main>
+            <section id="overview" class="content-section active">
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-gray-900 mb-4">Project Overview</h2>
+                    <p class="text-gray-700 mb-6">
+                        This research explores the development of a self-hovering drone system designed for the autonomous detection of road infrastructure defects. Traditional manual inspection methods are slow, costly, and pose safety risks to inspectors. This project leverages Unmanned Aerial Vehicles (UAVs), high-resolution sensors, and Artificial Intelligence (AI) to create a safer, faster, and more cost-effective solution. The system is designed to be operated via flight plans from ground control software like Mission Planner, allowing it to autonomously survey roads, identify defects such as cracks, potholes, and water leaks, and generate actionable reports for maintenance teams.
+                    </p>
+                    
+                    <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Benefits vs. Traditional Methods</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="stat-card">
+                            <h4 class="stat-card-title">Inspection Speed</h4>
+                            <p class="stat-card-value">10x Faster</p>
+                            <p class="stat-card-delta text-green-600">Surveying miles per hour vs. miles per day.</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4 class="stat-card-title">Inspector Safety</h4>
+                            <p class="stat-card-value">95% Risk Reduction</p>
+                            <p class="stat-card-delta text-green-600">Eliminates inspector exposure to live traffic.</p>
+                        </div>
+                        <div class="stat-card">
+                            <h4 class="stat-card-title">Operational Cost</h4>
+                            <p class="stat-card-value">~60% Lower</p>
+                            <p class="stat-card-delta text-green-600">Reduced labor, equipment, and traffic control costs.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="tech-stack" class="content-section">
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-gray-900 mb-4">Technology Stack</h2>
+                    <p class="text-gray-700 mb-6">
+                        This system is an integration of several key technologies. The drone itself is the platform, but its intelligence comes from the flight controller, its senses from the sensors, and its analytical power from the AI model. Click on any component in the diagram below to learn more about its role.
+                    </p>
+                    
+                    <div class="flex flex-col md:flex-row gap-6">
+                        <div class="w-full md:w-1/2">
+                            <h3 class="text-lg font-semibold text-center mb-4">System Architecture</h3>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="tech-card" data-tech="platform">
+                                    <h4 class="font-semibold">UAV Platform</h4>
+                                    <p class="text-sm text-gray-600">Quadcopter or Hexacopter</p>
+                                </div>
+                                <div class="tech-card" data-tech="control">
+                                    <h4 class="font-semibold">Flight Control</h4>
+                                    <p class="text-sm text-gray-600">ArduPilot / PX4</p>
+                                </div>
+                                <div class="tech-card" data-tech="gcs">
+                                    <h4 class="font-semibold">Ground Control</h4>
+                                    <p class="text-sm text-gray-600">Mission Planner</p>
+                                </div>
+                                <div class="tech-card" data-tech="sensors">
+                                    <h4 class="font-semibold">Sensor Payload</h4>
+                                    <p class="text-sm text-gray-600">RGB, LiDAR, Thermal</p>
+                                </div>
+                                <div class="col-span-2 tech-card" data-tech="ai">
+                                    <h4 class="font-semibold">Data Processing</h4>
+                                    <p class="text-sm text-gray-600">AI / Computer Vision (CNN)</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="w-full md:w-1/2 bg-gray-50 p-6 rounded-lg border">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">Component Details</h3>
+                            <div id="tech-details">
+                                <p class="text-gray-600">Select a component to see its details here.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="workflow" class="content-section">
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-gray-900 mb-4">Inspection Workflow</h2>
+                    <p class="text-gray-700 mb-6">
+                        The autonomous inspection follows a clear, repeatable process from planning to reporting. This workflow ensures consistent data collection and efficient analysis. Click on a step to highlight it and see a brief description.
+                    </p>
+                    
+                    <div class="flex flex-col md:flex-row rounded-lg shadow-md border overflow-hidden">
+                        <div class="workflow-step" data-workflow="1">1. Plan Mission</div>
+                        <div class="workflow-step" data-workflow="2">2. Execute Flight</div>
+                        <div class="workflow-step" data-workflow="3">3. Collect Data</div>
+                        <div class="workflow-step" data-workflow="4">4. Process Data</div>
+                        <div class="workflow-step" data-workflow="5">5. Generate Report</div>
+                    </div>
+                    
+                    <div id="workflow-details" class="mt-6 p-4 bg-gray-50 rounded-lg border min-h-[100px]">
+                        <p class="text-gray-600">Select a workflow step to see its details.</p>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="defect-library" class="content-section">
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-gray-900 mb-4">Defect Library</h2>
+                    <p class="text-gray-700 mb-6">
+                        The AI model is trained to identify and classify various types of road defects. Explore the categories below to understand what the system looks for. Use the filters to narrow your search by defect type.
+                    </p>
+                    
+                    <div class="flex justify-center space-x-2 mb-6">
+                        <button class="filter-btn active" data-filter="all">All Defects</button>
+                        <button class="filter-btn" data-filter="crack">Cracks</button>
+                        <button class="filter-btn" data-filter="surface">Surface</button>
+                        <button class="filter-btn" data-filter="water">Water/Leak</button>
+                    </div>
+                    
+                    <div id="defect-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="defect-card" data-type="crack">
+                            <h3 class="font-semibold text-lg text-gray-800">Alligator Cracking</h3>
+                            <p class="text-gray-600 mt-1">A series of interconnected cracks forming small, irregular blocks that resemble alligator skin. Indicates structural failure.</p>
+                        </div>
+                        <div class="defect-card" data-type="crack">
+                            <h3 class="font-semibold text-lg text-gray-800">Longitudinal Cracking</h3>
+                            <p class="text-gray-600 mt-1">Cracks that run parallel to the road's centerline. Often caused by pavement fatigue or joint failure.</p>
+                        </div>
+                        <div class="defect-card" data-type="surface">
+                            <h3 class="font-semibold text-lg text-gray-800">Pothole</h3>
+                            <p class="text-gray-600 mt-1">Bowl-shaped depressions in the pavement surface. Caused by water intrusion and traffic, leading to structural decay.</p>
+                        </div>
+                        <div class="defect-card" data-type="crack">
+                            <h3 class="font-semibold text-lg text-gray-800">Transverse Cracking</h3>
+                            <p class="text-gray-600 mt-1">Cracks that run perpendicular to the road's centerline. Typically caused by thermal expansion and contraction.</p>
+                        </div>
+                        <div class="defect-card" data-type="water">
+                            <h3 class="font-semibold text-lg text-gray-800">Water Leakage</h3>
+                            <p class="text-gray-600 mt-1">Seepage or pooling of water on or near the road, indicating drainage problems or subsurface leaks.</p>
+                        </div>
+                        <div class="defect-card" data-type="surface">
+                            <h3 class="font-semibold text-lg text-gray-800">Broken / Debris</h3>
+                            <p class="text-gray-600 mt-1">Physical breakup of the road surface or presence of foreign objects that pose a hazard.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="analysis" class="content-section">
+                <div class="bg-white p-8 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold text-gray-900 mb-4">Comparative Analysis & Challenges</h2>
+                    <p class="text-gray-700 mb-6">
+                        This section compares the drone-based method against traditional manual inspections across key metrics. While the benefits are clear, there are significant challenges to address. Use the buttons to change the metric displayed on the chart.
+                    </p>
+                    
+                    <div class="text-center mb-4">
+                        <div class="inline-flex rounded-md shadow-sm" role="group">
+                            <button type="button" id="show-cost" class="chart-toggle-btn px-4 py-2 text-sm font-medium text-blue-700 bg-white border border-gray-200 rounded-l-lg hover:bg-gray-100">
+                                Cost
+                            </button>
+                            <button type="button" id="show-speed" class="chart-toggle-btn px-4 py-2 text-sm font-medium text-gray-900 bg-white border-t border-b border-gray-200 hover:bg-gray-100">
+                                Speed
+                            </button>
+                            <button type="button" id="show-safety" class="chart-toggle-btn px-4 py-2 text-sm font-medium text-gray-900 bg-white border border-gray-200 rounded-r-lg hover:bg-gray-100">
+                                Safety Risk
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="chart-container mb-8">
+                        <canvas id="comparisonChart"></canvas>
+                    </div>
+
+                    <h3 class="text-xl font-semibold text-gray-900 mb-4">Key Challenges & Considerations</h3>
+                    <ul class="list-disc list-inside space-y-2 text-gray-700">
+                        <li><strong>Regulatory Hurdles:</strong> Navigating aviation laws (e.g., FAA in the US) for autonomous flight, especially over active traffic (BVLOS).</li>
+                        <li><strong>Battery Life:</strong> Limited flight time (typically 20-30 mins) restricts the range per mission, requiring careful planning and multiple deployments.</li>
+                        <li><strong>Data Volume & Processing:</strong> High-resolution imagery and LiDAR data are massive, requiring significant storage and computation power for AI processing.</li>
+                        <li><strong>AI Model Accuracy:</strong> Achieving high accuracy (e.g., >95%) and minimizing false positives/negatives requires extensive, high-quality training data.</li>
+                        <li><strong>GPS Accuracy:</strong> Maintaining precise GPS locks in "urban canyons" (areas with tall buildings) can be difficult, affecting data geolocation.</li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+        
+        <footer class="text-center py-8 text-gray-500 text-sm">
+            <p>Research synthesis for project exploration. Not real-time data.</p>
+        </footer>
+        
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('.content-section');
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    const targetId = link.getAttribute('data-target');
+                    
+                    navLinks.forEach(nav => nav.classList.remove('active'));
+                    link.classList.add('active');
+                    
+                    sections.forEach(section => {
+                        if (section.id === targetId) {
+                            section.classList.add('active');
+                        } else {
+                            section.classList.remove('active');
+                        }
+                    });
+                });
+            });
+
+            const techDetails = {
+                platform: {
+                    title: 'UAV Platform',
+                    desc: 'A stable, multi-rotor drone (like a quadcopter or hexacopter) is essential for low-altitude, slow-speed flight and hovering capabilities. Stability is key for clear data capture.'
+                },
+                control: {
+                    title: 'Flight Control (Autopilot)',
+                    desc: 'Autopilot firmware like ArduPilot or PX4 runs on the drone\'s flight controller. It executes the autonomous mission, handling navigation, altitude hold, and stability.'
+                },
+                gcs: {
+                    title: 'Ground Control Station (GCS)',
+                    desc: 'Software like Mission Planner is used on a laptop to plan the inspection route. You define waypoints, camera triggers, and flight speed before the mission. It also monitors the drone in real-time.'
+                },
+                sensors: {
+                    title: 'Sensor Payload',
+                    desc: 'This is the "eyes" of the drone. High-resolution (24MP+) RGB cameras detect visual cracks. LiDAR can be used for 3D modeling to measure pothole depth/volume. Thermal cameras can detect water leaks under the surface.'
+                },
+                ai: {
+                    title: 'Data Processing (AI)',
+                    desc: 'After the flight, data is fed into a Computer Vision (CV) model, typically a Convolutional Neural Network (CNN). This AI model is trained to automatically find, classify (e.g., "alligator crack"), and geolocate each defect on a map.'
+                }
+            };
+            
+            const techCards = document.querySelectorAll('.tech-card');
+            const techDetailBox = document.getElementById('tech-details');
+            
+            techCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const techId = card.getAttribute('data-tech');
+                    const details = techDetails[techId];
+                    
+                    techCards.forEach(c => c.classList.remove('active'));
+                    card.classList.add('active');
+                    
+                    techDetailBox.innerHTML = `
+                        <h4 class="text-lg font-bold text-blue-700 mb-2">${details.title}</h4>
+                        <p class="text-gray-700">${details.desc}</p>
+                    `;
+                });
+            });
+
+            const workflowSteps = document.querySelectorAll('.workflow-step');
+            const workflowDetailBox = document.getElementById('workflow-details');
+            const workflowDetails = {
+                '1': '<strong>Plan Mission:</strong> Using Mission Planner, the operator defines a precise flight path (a "grid" or "corridor") over the road section, setting altitude, speed, and camera trigger intervals.',
+                '2': '<strong>Execute Flight:</strong> The drone is deployed, and the operator initiates the autonomous mission. The drone follows the pre-programmed path, automatically compensating for wind.',
+                '3': '<strong>Collect Data:</strong> As it flies, the drone\'s sensors (camera, LiDAR) automatically capture thousands of high-resolution, geotagged images and data points.',
+                '4': '<strong>Process Data:</strong> The collected data is transferred to a processing server. The AI/CV model scans every image, identifying and classifying all visible defects.',
+                '5': '<strong>Generate Report:</strong> The system outputs a final report, often a map, showing the exact location, type, and severity of each defect, ready for maintenance teams.'
+            };
+            
+            workflowSteps.forEach(step => {
+                step.addEventListener('click', () => {
+                    const stepId = step.getAttribute('data-workflow');
+                    workflowSteps.forEach(s => s.classList.remove('active'));
+                    step.classList.add('active');
+                    workflowDetailBox.innerHTML = `<p class="text-gray-700">${workflowDetails[stepId]}</p>`;
+                });
+            });
+
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            const defectCards = document.querySelectorAll('.defect-card');
+            
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const filter = btn.getAttribute('data-filter');
+                    
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    defectCards.forEach(card => {
+                        const type = card.getAttribute('data-type');
+                        if (filter === 'all' || type === filter) {
+                            card.style.display = 'block';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    });
+                });
+            });
+
+            const chartData = {
+                labels: ['Traditional Manual', 'Autonomous Drone'],
+                cost: {
+                    label: 'Relative Cost Index',
+                    data: [100, 40],
+                    backgroundColor: ['#f87171', '#34d399'],
+                },
+                speed: {
+                    label: 'Relative Speed Index (km/day)',
+                    data: [1, 10],
+                    backgroundColor: ['#f87171', '#34d399'],
+                },
+                safety: {
+                    label: 'Relative Safety Risk Index',
+                    data: [90, 5],
+                    backgroundColor: ['#f87171', '#34d399'],
+                }
+            };
+
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            let comparisonChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        label: chartData.cost.label,
+                        data: chartData.cost.data,
+                        backgroundColor: chartData.cost.backgroundColor,
+                        borderColor: ['#b91c1c', '#065f46'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Comparative Analysis: Cost',
+                            font: {
+                                size: 16
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            const chartToggleBtns = document.querySelectorAll('.chart-toggle-btn');
+            const updateChart = (metric) => {
+                const newData = chartData[metric];
+                comparisonChart.data.datasets[0].data = newData.data;
+                comparisonChart.data.datasets[0].label = newData.label;
+                comparisonChart.data.datasets[0].backgroundColor = newData.backgroundColor;
+                comparisonChart.options.plugins.title.text = `Comparative Analysis: ${metric.charAt(0).toUpperCase() + metric.slice(1)}`;
+                comparisonChart.update();
+                
+                chartToggleBtns.forEach(btn => {
+                    btn.classList.remove('text-blue-700', 'font-medium');
+                    btn.classList.add('text-gray-900');
+                });
+                document.getElementById(`show-${metric}`).classList.add('text-blue-700', 'font-medium');
+                document.getElementById(`show-${metric}`).classList.remove('text-gray-900');
+            };
+            
+            document.getElementById('show-cost').addEventListener('click', () => updateChart('cost'));
+            document.getElementById('show-speed').addEventListener('click', () => updateChart('speed'));
+            document.getElementById('show-safety').addEventListener('click', () => updateChart('safety'));
+            
+            updateChart('cost');
+            
+        });
+    </script>
+</body>
+</html>
